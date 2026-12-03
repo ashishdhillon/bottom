@@ -150,6 +150,7 @@ pub fn sysinfo_process_data(
             process_state,
             uid,
             user,
+            gid: None,
             time: if process.start_time() == 0 {
                 // Workaround for sysinfo occasionally returning a start time
                 // equal to UNIX epoch, giving a run time in the

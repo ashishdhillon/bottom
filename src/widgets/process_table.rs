@@ -166,6 +166,7 @@ fn make_column(column: ProcColumn) -> SortColumn<ProcColumn> {
                 },
             }
         }
+        Gid => SortColumn::hard(Gid, 6),
         State => SortColumn::hard(State, 9),
         Time => SortColumn::new(Time),
         Priority => SortColumn::new(Priority).default_descending(),
@@ -209,6 +210,7 @@ pub enum ProcWidgetColumn {
     TotalWrite,
     User,
     Uid,
+    Gid,
     State,
     Time,
     Priority,
@@ -366,6 +368,7 @@ impl ProcWidgetState {
                             #[cfg(unix)]
                             ProcWidgetColumn::Nice => Nice,
                             ProcWidgetColumn::Uid => Uid,
+                            ProcWidgetColumn::Gid => Gid,
                             #[cfg(feature = "gpu")]
                             ProcWidgetColumn::GpuMem => {
                                 if mem_as_values {
@@ -426,6 +429,7 @@ impl ProcWidgetState {
                     State => ProcWidgetColumn::State,
                     User => ProcWidgetColumn::User,
                     Uid => ProcWidgetColumn::Uid,
+                    Gid => ProcWidgetColumn::Gid,
                     Time => ProcWidgetColumn::Time,
                     Priority => ProcWidgetColumn::Priority,
                     #[cfg(unix)]
@@ -1257,6 +1261,7 @@ mod test {
             #[cfg(not(target_family = "unix"))]
             user: Some("N/A".into()),
             uid: None,
+            gid: None,
             num_similar: 0,
             disabled: false,
             time: Duration::from_secs(0),
@@ -1378,6 +1383,84 @@ mod test {
         assert_eq!(
             vec![4, 3, 1, 2],
             data.iter().map(|process| process.pid).collect::<Vec<_>>(),
+        );
+
+        // Test Gid sorting
+        let mut data_gid = vec![a.clone(), b.clone(), c.clone(), d.clone()];
+        data_gid[0].gid = Some(1000);
+        data_gid[1].gid = Some(0);
+        data_gid[2].gid = Some(500);
+        data_gid[3].gid = Some(2000);
+
+        data_gid.sort_by_key(|p| p.pid);
+        sort_skip_pid_asc(
+            &ProcColumn::Gid,
+            &mut data_gid,
+            SortOrder::Ascending,
+            SortMode::default(),
+        );
+        // Sorted by gid ascending: 0, 500, 1000, 2000 => pids: 2, 3, 1, 4
+        assert_eq!(
+            vec![2, 3, 1, 4],
+            data_gid
+                .iter()
+                .map(|process| process.pid)
+                .collect::<Vec<_>>(),
+        );
+
+        data_gid.sort_by_key(|p| p.pid);
+        sort_skip_pid_asc(
+            &ProcColumn::Gid,
+            &mut data_gid,
+            SortOrder::Descending,
+            SortMode::default(),
+        );
+        // Sorted by gid descending: 2000, 1000, 500, 0 => pids: 4, 1, 3, 2
+        assert_eq!(
+            vec![4, 1, 3, 2],
+            data_gid
+                .iter()
+                .map(|process| process.pid)
+                .collect::<Vec<_>>(),
+        );
+
+        // Test Uid sorting (same pattern as Gid)
+        let mut data_uid = vec![a.clone(), b.clone(), c.clone(), d.clone()];
+        data_uid[0].uid = Some(1000.into());
+        data_uid[1].uid = Some(0.into());
+        data_uid[2].uid = Some(500.into());
+        data_uid[3].uid = Some(2000.into());
+
+        data_uid.sort_by_key(|p| p.pid);
+        sort_skip_pid_asc(
+            &ProcColumn::Uid,
+            &mut data_uid,
+            SortOrder::Ascending,
+            SortMode::default(),
+        );
+        // Sorted by uid ascending: 0, 500, 1000, 2000 => pids: 2, 3, 1, 4
+        assert_eq!(
+            vec![2, 3, 1, 4],
+            data_uid
+                .iter()
+                .map(|process| process.pid)
+                .collect::<Vec<_>>(),
+        );
+
+        data_uid.sort_by_key(|p| p.pid);
+        sort_skip_pid_asc(
+            &ProcColumn::Uid,
+            &mut data_uid,
+            SortOrder::Descending,
+            SortMode::default(),
+        );
+        // Sorted by uid descending: 2000, 1000, 500, 0 => pids: 4, 1, 3, 2
+        assert_eq!(
+            vec![4, 1, 3, 2],
+            data_uid
+                .iter()
+                .map(|process| process.pid)
+                .collect::<Vec<_>>(),
         );
     }
 

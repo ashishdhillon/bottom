@@ -139,6 +139,7 @@ fn read_proc(
     let Process {
         pid: _pid,
         uid,
+        gid,
         stat,
         io,
         cmdline,
@@ -286,6 +287,7 @@ fn read_proc(
             process_state,
             uid,
             user,
+            gid,
             time,
             #[cfg(feature = "gpu")]
             gpu_mem: 0,

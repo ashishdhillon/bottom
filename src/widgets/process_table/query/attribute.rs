@@ -32,6 +32,7 @@ pub(super) enum ProcessAttribute {
     State(Regex),
     User(Regex),
     Uid(Regex),
+    Gid(Regex),
     Time(TimeQuery),
     #[cfg(unix)]
     Nice(NumericalQuery),
@@ -72,6 +73,10 @@ impl ProcessAttribute {
                 Some(uid) => re.is_match(uid.to_string().as_str()),
                 None => re.is_match("N/A"),
             },
+            ProcessAttribute::Gid(re) => match &process.gid {
+                Some(gid) => re.is_match(gid.to_string().as_str()),
+                None => re.is_match("N/A"),
+            },
             ProcessAttribute::Time(time) => time.check(process.time),
             // TODO: It's a bit silly for some of these, like nice/priority,
             // where it's casted to an f64.
@@ -101,7 +106,8 @@ pub(super) fn new_string_attribute(
         | PrefixType::Name
         | PrefixType::State
         | PrefixType::User
-        | PrefixType::Uid => {
+        | PrefixType::Uid
+        | PrefixType::Gid => {
             let re = new_regex(base, regex_options)?;
 
             match prefix_type {
@@ -110,6 +116,7 @@ pub(super) fn new_string_attribute(
                 PrefixType::State => Ok(ProcessAttribute::State(re)),
                 PrefixType::User => Ok(ProcessAttribute::User(re)),
                 PrefixType::Uid => Ok(ProcessAttribute::Uid(re)),
+                PrefixType::Gid => Ok(ProcessAttribute::Gid(re)),
                 _ => unreachable!(),
             }
         }

@@ -34,6 +34,7 @@ pub enum ProcColumn {
     State,
     User,
     Uid,
+    Gid,
     Time,
     #[cfg(unix)]
     Nice,
@@ -69,6 +70,7 @@ impl ProcColumn {
             ProcColumn::State => &["State"],
             ProcColumn::User => &["User"],
             ProcColumn::Uid => &["Uid", "UID"],
+            ProcColumn::Gid => &["Gid", "GID"],
             ProcColumn::Time => &["Time"],
             #[cfg(feature = "gpu")]
             // TODO: Change this
@@ -103,6 +105,7 @@ impl ColumnHeader for ProcColumn {
             ProcColumn::State => "State",
             ProcColumn::User => "User",
             ProcColumn::Uid => "UID", // TODO: For windows, should we switch this to SID?
+            ProcColumn::Gid => "GID",
             ProcColumn::Time => "Time",
             #[cfg(unix)]
             ProcColumn::Nice => "Nice",
@@ -233,6 +236,9 @@ impl SortsRow for ProcColumn {
             ProcColumn::Uid => {
                 data.sort_by(|a, b| sort_partial_fn(descending)(&a.uid, &b.uid));
             }
+            ProcColumn::Gid => {
+                data.sort_by(|a, b| sort_partial_fn(descending)(&a.gid, &b.gid));
+            }
             ProcColumn::Time => {
                 data.sort_by(|a, b| sort_partial_fn(descending)(a.time, b.time));
             }
@@ -281,6 +287,7 @@ impl ProcColumn {
             "state" => Some(ProcColumn::State),
             "user" => Some(ProcColumn::User),
             "uid" => Some(ProcColumn::Uid),
+            "gid" => Some(ProcColumn::Gid),
             "time" => Some(ProcColumn::Time),
             #[cfg(unix)]
             "nice" => Some(ProcColumn::Nice),
@@ -323,6 +330,7 @@ impl From<&ProcColumn> for ProcWidgetColumn {
             ProcColumn::State => ProcWidgetColumn::State,
             ProcColumn::User => ProcWidgetColumn::User,
             ProcColumn::Uid => ProcWidgetColumn::Uid,
+            ProcColumn::Gid => ProcWidgetColumn::Gid,
             ProcColumn::Time => ProcWidgetColumn::Time,
             ProcColumn::Priority => ProcWidgetColumn::Priority,
             #[cfg(unix)]

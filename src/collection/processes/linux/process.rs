@@ -16,7 +16,7 @@ use rustix::{
 
 use crate::collection::{
     page_size,
-    processes::{Pid, Uid, linux::is_str_numeric},
+    processes::{Gid, Pid, Uid, linux::is_str_numeric},
 };
 
 #[inline]
@@ -281,6 +281,7 @@ fn get_swap_bytes(f: File, buffer: &mut String) -> anyhow::Result<u64> {
 pub(crate) struct Process {
     pub pid: Pid,
     pub uid: Option<Uid>,
+    pub gid: Option<Gid>,
     pub stat: Stat,
     pub io: Option<Io>,
     pub cmdline: Option<String>,
@@ -337,6 +338,13 @@ impl Process {
                 Err(_) => None,
             }
         };
+        let gid = {
+            let metadata = rustix::fs::fstat(&pid_dir);
+            match metadata {
+                Ok(md) => Some(md.st_gid),
+                Err(_) => None,
+            }
+        };
 
         let mut root = pid_path;
 
@@ -379,6 +387,7 @@ impl Process {
             Process {
                 pid,
                 uid,
+                gid,
                 stat,
                 io,
                 cmdline,

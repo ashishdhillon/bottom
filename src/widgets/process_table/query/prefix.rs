@@ -234,7 +234,8 @@ impl QueryProcessor for Prefix {
                         PrefixType::Pid
                         | PrefixType::State
                         | PrefixType::User
-                        | PrefixType::Uid => {
+                        | PrefixType::Uid
+                        | PrefixType::Gid => {
                             // We have to check if someone put an (in)equality
                             // check...
                             if content == "=" || content == "!=" {
