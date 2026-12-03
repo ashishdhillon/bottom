@@ -242,7 +242,7 @@ fn read_proc(
                 // Stuff like htop also offers the option to "highlight"
                 // basename and comm in command. Might be neat?
                 let name = if comm.len() >= MAX_STAT_NAME_LEN {
-                    binary_name_from_cmdline(&cmdline)
+                    process_name_from_cmdline(&comm, &cmdline)
                 } else {
                     comm
                 };
@@ -312,31 +312,18 @@ fn read_proc(
     ))
 }
 
-/// We follow something similar to how htop does it to identify a valid name
-/// based on the cmdline.
-/// - https://github.com/htop-dev/htop/blob/bcb18ef82269c68d54a160290e5f8b2e939674ec/Process.c#L268
-///   (kinda)
-/// - https://github.com/htop-dev/htop/blob/bcb18ef82269c68d54a160290e5f8b2e939674ec/Process.c#L573
+/// Returns a fuller process name when `/proc/<pid>/stat` truncated `comm`.
 ///
-/// Also note that cmdline is (for us) separated by \0.
-fn binary_name_from_cmdline(cmdline: &str) -> String {
-    // Normally `/proc/<pid>/cmdline` separates arguments with NUL bytes. Some
-    // processes rewrite it using spaces, though, so stop at the first option in
-    // that case. In particular, do this before looking for the final slash;
-    // otherwise a path in a later argument can be mistaken for the executable.
-    let argv0 = cmdline.split_once('\0').map_or(cmdline, |(argv0, _)| argv0);
-    let executable = argv0
-        .split_once(" -")
-        .map_or(argv0, |(executable, _)| executable);
-    let executable = executable
-        .split_once(':')
-        .map_or(executable, |(executable, _)| executable);
-
-    executable
-        .rsplit('/')
-        .next()
-        .unwrap_or(executable)
-        .to_string()
+/// Linux limits `comm` to 15 bytes. If an argument basename starts with that
+/// value, it may contain the full name. Otherwise, keep `comm`: the first
+/// command-line argument can be an interpreter (for example, `bash`) and is
+/// not necessarily a better process name.
+fn process_name_from_cmdline(comm: &str, cmdline: &str) -> String {
+    cmdline
+        .split('\0')
+        .filter_map(|arg| arg.rsplit('/').next())
+        .find(|basename| basename.len() > comm.len() && basename.starts_with(comm))
+        .map_or_else(|| comm.to_string(), str::to_string)
 }
 
 pub(crate) struct PrevProc<'a> {
@@ -573,40 +560,20 @@ mod tests {
     }
 
     #[test]
-    fn test_name_from_cmdline() {
-        assert_eq!(binary_name_from_cmdline("/usr/bin/btm"), "btm");
+    fn test_process_name_when_comm_may_be_truncated() {
         assert_eq!(
-            binary_name_from_cmdline("/usr/bin/btm\0--asdf\0--asdf/gkj"),
-            "btm"
-        );
-        assert_eq!(binary_name_from_cmdline("/usr/bin/btm:"), "btm");
-        assert_eq!(binary_name_from_cmdline("/usr/bin/b tm"), "b tm");
-        assert_eq!(binary_name_from_cmdline("/usr/bin/b tm:"), "b tm");
-        assert_eq!(binary_name_from_cmdline("/usr/bin/b tm\0--test"), "b tm");
-        assert_eq!(binary_name_from_cmdline("/usr/bin/b tm:\0--test"), "b tm");
-        assert_eq!(
-            binary_name_from_cmdline("/usr/bin/b t m:\0--\"test thing\""),
-            "b t m"
-        );
-        assert_eq!(
-            binary_name_from_cmdline("firefox -contentproc -isForBrowser -prefsHandle 0"),
-            "firefox"
-        );
-        assert_eq!(
-            binary_name_from_cmdline(
-                "/nix/store/discord/opt/Discord/.Discord-wrapped --type=renderer \
-                 --openh264-library-path=/home/user/libopenh264-2.5.1-linux64.7.so"
+            process_name_from_cmdline(
+                "selfrename---15",
+                "bash\0-c\0printf selfrename---15 > /proc/$$/comm; sleep 300; :"
             ),
-            ".Discord-wrapped"
-        );
-        assert_eq!(binary_name_from_cmdline("こんにちは\0"), "こんにちは");
-        assert_eq!(
-            binary_name_from_cmdline("こんにちは -こんばんは"),
-            "こんにちは"
+            "selfrename---15"
         );
         assert_eq!(
-            binary_name_from_cmdline("/usr/bin/こんにちは -こんばんは\0"),
-            "こんにちは"
+            process_name_from_cmdline(
+                "hyprland-sessio",
+                "/nix/store/dash/bin/dash\0/nix/store/hyprland-session/bin/hyprland-session"
+            ),
+            "hyprland-session"
         );
     }
 }
